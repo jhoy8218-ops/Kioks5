@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>PISO LOAD & PHOTO BOOTH</title>
+
+<!-- PWA setup: nagpapahintulot na i-"Add to Home Screen"/i-install ang app at gumana offline -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#14171d">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Piso Load">
+
+<style>
+    @font-face { font-family:'led'; src: local('Share Tech Mono'); }
+
+    :root{
+        --panel:#20242c;
+        --panel-dark:#14171d;
+        --bezel:#0a0b0e;
+        --led-amber:#ffb000;
+        --led-amber-dim:#4a3300;
+        --load:#00c2d1;
+        --load-dark:#007a84;
+        --photo:#ff2d78;
+        --photo-dark:#a10047;
+        --cashin:#5fd858;
+        --cashin-dark:#2c8f28;
+        --paybill:#4a90ff;
+        --paybill-dark:#1e56c9;
+        --cignal:#ff8a1e;
+        --cignal-dark:#c95f00;
+        --landbank:#00703c;
+        --landbank-dark:#004d29;
+        --danger:#ff3b3b;
+        --danger-dark:#a30f0f;
+        --steel:#3a4150;
+        --screw:#5a6272;
+        --text-light:#eef1f6;
+    }
+
+    *{margin:0; padding:0; box-sizing:border-box;}
+
+    html, body{ height:100%; }
+    body{
+        font-family:'Segoe UI', Arial, sans-serif;
+        background: radial-gradient(ellipse at top, #2b3040 0%, #0d0f14 65%);
+        color:var(--text-light);
+        min-height:100dvh;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:16px;
+        padding-top: max(16px, env(safe-area-inset-top));
+        padding-bottom: max(16px, env(safe-area-inset-bottom));
+        overflow-x:hidden;
+        overflow-y:auto;
+        -webkit-text-size-adjust: 100%;
+        touch-action: manipulation;
+    }
+
+    /* ============ MACHINE CABINET (PORTRAIT STACK) ============ */
+    .cabinet{
+        width:100%;
+        max-width:430px; 
+        height: 830px;
+        background:linear-gradient(160deg, var(--panel) 0%, var(--panel-dark) 100%);
+        border-radius:28px;
+        border:3px solid var(--steel);
+        box-shadow:
+            0 30px 60px rgba(0,0,0,0.6),
+            inset 0 2px 0 rgba(255,255,255,0.06),
+            inset 0 -6px 20px rgba(0,0,0,0.5);
+        padding:clamp(10px, 2.2vh, 25px);
+        position:relative;
+        display: flex;
+        flex-direction: column;
+        gap: clamp(4px, 0.8vh, 10px);
+        box-sizing: border-box;
+    }
+
+    body.launched .cabinet{
+        width:100dvw;
+        height:100dvh;
+        max-width:none;
+        border-radius:0;
+        border:none;
+        box-shadow:none;
+    }
+    body.launched{
+        padding:0;
+        align-items:stretch;
+        justify-content:stretch;
+    }
+
+    .left-panel {
+        flex: 2;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    .right-panel {
+        flex: 1;
+        width: 100%;
+        max-height: 30%;
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        padding: clamp(6px, 1.4vh, 14px);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+    .right-panel.show-keypad {
+        display: flex;
+    }
+
+    @media (max-width: 380px){
+        .cabinet{ gap: 8px; }
+    }
+
+    .screw{
+        position:absolute;
+        width:14px; height:14px;
+        border-radius:50%;
+        background:radial-gradient(circle at 35% 35%, #8a92a3, var(--screw) 60%, #2a2e38 100%);
+        box-shadow:inset 0 0 2px #000;
+        z-index: 10;
+    }
+    .screw.tl{top:12px; left:12px;}
+    .screw.tr{top:12px; right:12px;}
+    .screw.bl{bottom:12px; left:12px;}
+    .screw.br{bottom:12px; right:12px;}
+
+    .brand{
+        text-align:left;
+        font-family:'Segoe UI',Arial,sans-serif;
+        font-weight:700;
+        letter-spacing:3px;
+        font-size: clamp(9px, 1.8vh, 14px);
+        color:#8993a8;
+        margin-bottom: clamp(3px, 1vh, 10px);
+        text-transform:uppercase;
+    }
+    .brand span{ color:var(--led-amber); }
+
+    /* ============ LED DISPLAY ============ */
+    .display{
+        background:var(--bezel);
+        border-radius:14px;
+        padding: clamp(6px, 1.4vh, 14px) clamp(10px, 1.8vw, 16px);
+        border:2px solid #000;
+        box-shadow:inset 0 0 18px rgba(0,0,0,0.9), inset 0 0 2px #000;
+        margin-bottom: clamp(4px, 1.2vh, 12px);
+    }
+    .display-row{
+        display:flex; justify-content:space-between; align-items:baseline;
+        font-family:'Courier New', monospace;
+    }
+    .display-label{
+        font-size: clamp(8px, 1.4vh, 11px); letter-spacing:2px; color:#5a6a3f; text-transform:uppercase;
+    }
+    .display-credits{
+        font-family:'Courier New', monospace;
+        font-size: clamp(18px, 5vh, 36px); font-weight:bold;
+        color:var(--led-amber);
+        text-shadow:0 0 8px rgba(255,176,0,0.7), 0 0 18px rgba(255,176,0,0.35);
+        letter-spacing:1px;
+        text-align:right;
+    }
+    .display-sub{
+        margin-top: clamp(2px, 0.5vh, 4px);
+        font-family:'Courier New', monospace;
+        font-size: clamp(9px, 1.6vh, 13px);
+        color:var(--led-amber);
+        opacity:0.85;
+        min-height: clamp(11px, 2vh, 18px);
+    }
+    .display-sub.blink{ animation:blink 1s infinite; }
+    @keyframes blink { 50% { opacity:0.15; } }
+
+    /* ============ SCREENS ============ */
+    .screen{ display:none; height: 100%; }
+    .screen.active{ display:flex; flex-direction: column; justify-content: space-between; animation:fadein 0.18s ease; overflow-y:auto; min-height:0; }
+    @keyframes fadein{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+
+    .screen-title{
+        font-family:'Segoe UI',Arial,sans-serif;
+        font-size: clamp(10px, 2.2vh, 15px);
+        letter-spacing:2px;
+        text-transform:uppercase;
+        color:#aab3c5;
+        margin-bottom: clamp(3px, 1vh, 10px);
+        display:flex; align-items:center; gap:8px;
+    }
+
+    /* ============ BIG MACHINE BUTTONS ============ */
+    .btn-grid{
+        display:grid;
+        grid-template-columns: repeat(3, 1fr); 
+        gap: clamp(5px, 1.5vh, 12px);
+        flex-grow: 1;
+    }
+
+    .mbtn{
+        position:relative;
+        border:none;
+        border-radius:16px;
+        padding: clamp(5px, 1.6vh, 15px) clamp(4px, 1vw, 10px);
+        cursor:pointer;
+        font-family:'Segoe UI',Arial,sans-serif;
+        font-weight:700;
+        color:#fff;
+        text-transform:uppercase;
+        letter-spacing:0.5px;
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap: clamp(1px, 0.5vh, 4px);
+        transition:transform 0.06s ease, box-shadow 0.06s ease;
+        box-shadow:
+            0 5px 0 var(--btn-dark, #000),
+            0 8px 12px rgba(0,0,0,0.45);
+        background:linear-gradient(160deg, var(--btn, #444), var(--btn-dark, #222));
+    }
+    .mbtn:active{
+        transform:translateY(5px);
+        box-shadow:0 0px 0 var(--btn-dark, #000), 0 3px 6px rgba(0,0,0,0.4);
+    }
+    .mbtn .icon{ font-size: clamp(20px, 5.5vh, 38px); line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,0.4)); }
+    .mbtn .label{ font-size: clamp(13px, 2.8vh, 20px); }
+    .mbtn .sub{ font-size: clamp(8px, 1.6vh, 11px); font-weight:400; opacity:0.85; letter-spacing:1px; }
+
+    .mbtn.load{ --btn:var(--load); --btn-dark:var(--load-dark); }
+    .mbtn.photo{ --btn:var(--photo); --btn-dark:var(--photo-dark); }
+    .mbtn.cashin{ --btn:var(--cashin); --btn-dark:var(--cashin-dark); }
+    .mbtn.paybill{ --btn:var(--paybill); --btn-dark:var(--paybill-dark); }
+    .mbtn.landbank{ --btn:var(--landbank); --btn-dark:var(--landbank-dark); }
+    .mbtn.cignal{ --btn:var(--cignal); --btn-dark:var(--cignal-dark); }
+    .mbtn.back{ --btn:var(--steel); --btn-dark:#181c22; grid-column: 1 / -1; padding: clamp(6px, 1.6vh, 12px); flex-direction:row; justify-content:center; }
+    .mbtn.danger{ --btn:var(--danger); --btn-dark:var(--danger-dark); }
+
+    /* ============ ANNOUNCEMENT SLIDESHOW ============ */
+    .announce-box{
+        margin-top: clamp(6px, 1.5vh, 12px);
+        border-radius:14px;
+        overflow:hidden;
+        background:#0c0f14;
+        border:1px solid #262c38;
+        position:relative;
+        height: clamp(70px, 16vh, 130px);
+        flex-shrink:0;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+    }
+    .announce-box img{
+        width:100%; height:100%; object-fit:cover;
+        opacity:0; position:absolute; top:0; left:0;
+        transition:opacity 0.6s ease;
+    }
+    .announce-box img.show{ opacity:1; }
+    .announce-box .announce-caption{
+        position:absolute; left:0; right:0; bottom:0;
+        background:linear-gradient(0deg, rgba(0,0,0,0.75), transparent);
+        color:#fff; font-size:11px; letter-spacing:0.5px;
+        padding:10px 10px 5px; text-align:center; z-index:2;
+    }
+    .announce-box .announce-empty{
+        color:#5b6474; font-size:11px; letter-spacing:1px; text-transform:uppercase;
+    }
+    .announce-dots{
+        position:absolute; bottom:4px; right:8px; display:flex; gap:4px; z-index:3;
+    }
+    .announce-dots span{
+        width:5px; height:5px; border-radius:50%; background:rgba(255,255,255,0.35);
+    }
+    .announce-dots span.active{ background:#fff; }
+
+    /* ============ FORM CONTROLS ============ */
+    .field-label{
+        font-size: clamp(8px, 1.4vh, 11px); letter-spacing:1.5px; text-transform:uppercase; color:#9aa4b8; margin: clamp(3px, 1vh, 6px) 0 clamp(2px, 0.6vh, 4px);
+    }
+    input, select{
+        width:100%; padding: clamp(12px, 2.6vh, 20px); border:none; border-radius:10px; font-size: clamp(18px, 3.4vh, 26px); font-weight:bold; letter-spacing:1px;
+        background:#e9edf3; color:#111; font-family:'Courier New', monospace;
+    }
+    input:focus, select:focus{ outline:2px solid var(--load); }
+    input[readonly]{
+        caret-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+    input.field-active{
+        outline: 3px solid var(--load);
+        box-shadow: 0 0 0 3px rgba(0,194,209,0.25);
+    }
+
+    /* ============ AMOUNT PRESET CHIPS (E-LOAD) ============ */
+    .amount-presets{
+        display:grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: clamp(5px, 1.2vh, 10px);
+        margin: clamp(4px, 1vh, 8px) 0 clamp(6px, 1.4vh, 10px);
+    }
+    .amount-chip{
+        border: 1.5px solid var(--load);
+        background: rgba(0,194,209,0.12);
+        color: var(--load);
+        font-weight: 700;
+        font-family:'Courier New', monospace;
+        font-size: clamp(12px, 2.2vh, 16px);
+        padding: clamp(7px, 1.6vh, 12px) 4px;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: transform 0.05s, background 0.15s;
+    }
+    .amount-chip:active{ transform: scale(0.94); }
+    .amount-chip.selected{
+        background: var(--load);
+        color: #06222a;
+        box-shadow: 0 0 0 2px rgba(0,194,209,0.35);
+    }
+
+    /* ============ NUMERIC KEYBOARD ============ */
+    .keypad-container {
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    .keypad-label {
+        font-size: clamp(8px, 1.3vh, 12px);
+        text-align: center;
+        letter-spacing: 1.5px;
+        color: #7a889b;
+        margin-bottom: clamp(4px, 1vh, 10px);
+        text-transform: uppercase;
+        flex-shrink: 0;
+    }
+    .keypad-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(4, 1fr);
+        gap: clamp(3px, 0.9vh, 8px);
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+    }
+    .kbtn {
+        background: linear-gradient(180deg, #3a4150 0%, #252a34 100%);
+        border: 1px solid #4a5366;
+        border-radius: 14px; 
+        color: #fff;
+        font-size: clamp(15px, 3vh, 24px);
+        font-weight: bold;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.4), inset 0 2px 0 rgba(255,255,255,0.1);
+        transition: transform 0.05s;
+    }
+    .kbtn:active {
+        transform: scale(0.92);
+        background: #14171d;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+    .kbtn.action {
+        border-radius: 14px;
+        font-size: clamp(13px, 2.8vh, 22px);
+    }
+    .kbtn.clear { background: linear-gradient(180deg, #c32121 0%, #851212 100%); border-color: #a31818; }
+    .kbtn.enter { background: linear-gradient(180deg, #2e7d32 0%, #1b5e20 100%); border-color: #216d24; }
+
+    /* ============ ADMIN DASHBOARD SYSTEM ============ */
+    .admin-gear{
+        position:absolute; top:9px; right:36px; z-index:60;
+        width:24px; height:24px; border-radius:50%;
+        background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14);
+        color:#77839a; font-size:12px; display:flex; align-items:center; justify-content:center;
+        cursor:pointer; user-select:none;
+    }
+    .admin-gear:active{ transform:scale(0.9); }
+
+    .admin-overlay{
+        position:fixed; inset:0; z-index:1500; display:none;
+        background:rgba(4,5,8,0.78); backdrop-filter:blur(2px);
+        align-items:center; justify-content:center; padding:18px;
+    }
+    .admin-overlay.show{ display:flex; }
+
+    .admin-pin-box{
+        width:100%; max-width:280px;
+        background:linear-gradient(160deg, var(--panel) 0%, var(--panel-dark) 100%);
+        border:1px solid var(--steel); border-radius:20px;
+        padding:20px 18px; text-align:center;
+        box-shadow:0 20px 40px rgba(0,0,0,0.5);
+    }
+    .admin-pin-box h3{ font-size:14px; letter-spacing:2px; color:#aab3c5; text-transform:uppercase; margin-bottom:4px; }
+    .admin-pin-box .sub{ font-size:11px; color:#6e7890; margin-bottom:14px; }
+    .pin-dots{ display:flex; justify-content:center; gap:10px; margin-bottom:16px; }
+    .pin-dot{ width:14px; height:14px; border-radius:50%; border:2px solid #4a5366; background:transparent; transition:background 0.1s; }
+    .pin-dot.filled{ background:var(--load); border-color:var(--load); }
+    .pin-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .pin-key{
+        background:linear-gradient(180deg, #3a4150 0%, #252a34 100%);
+        border:1px solid #4a5366; border-radius:10px; color:#fff;
+        font-size:18px; font-weight:bold; padding:12px 0; cursor:pointer;
+    }
+    .pin-key:active{ transform:scale(0.94); background:#14171d; }
+    .pin-key.wide{ grid-column: span 1; font-size:12px; }
+    .admin-pin-cancel{
+        margin-top:14px; background:none; border:none; color:#8993a8;
+        font-size:12px; text-decoration:underline; cursor:pointer;
+    }
+
+    .admin-panel{
+        width:100%; max-width:460px; max-height:88vh;
+        background:linear-gradient(160deg, var(--panel) 0%, var(--panel-dark) 100%);
+        border:1px solid var(--steel); border-radius:20px;
+        display:flex; flex-direction:column;
+        box-shadow:0 20px 40px rgba(0,0,0,0.5);
+        overflow:hidden;
+    }
+    .admin-header{
+        display:flex; align-items:center; justify-content:space-between;
+        padding:14px 16px; border-bottom:1px solid rgba(255,255,255,0.08);
+        flex-shrink:0;
+    }
+    .admin-header h3{ font-size:14px; letter-spacing:2px; color:#eef1f6; text-transform:uppercase; }
+    .admin-header-btns{ display:flex; gap:8px; }
+    .admin-icon-btn{
+        width:30px; height:30px; border-radius:8px; border:1px solid rgba(255,255,255,0.14);
+        background:rgba(255,255,255,0.06); color:#cfd6e4; font-size:14px;
+        display:flex; align-items:center; justify-content:center; cursor:pointer;
+    }
+    .admin-icon-btn:active{ transform:scale(0.92); }
+    .admin-body{ overflow-y:auto; padding:14px 16px; flex:1; min-height:0; }
+
+    .admin-stats{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:14px; }
+    .admin-stat-card{
+        background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
+        border-radius:12px; padding:10px 12px;
+    }
+    .admin-stat-card .num{ font-family:'Courier New', monospace; font-size:19px; font-weight:bold; color:var(--led-amber); }
+    .admin-stat-card .lbl{ font-size:9px; letter-spacing:1px; color:#8993a8; text-transform:uppercase; margin-top:2px; }
+
+    .admin-tx-list{ display:flex; flex-direction:column; gap:6px; }
+
+    .announce-thumb{
+        position:relative; width:72px; height:72px; border-radius:8px; overflow:hidden;
+        border:1px solid #2a3140; background:#0c0f14;
+    }
+    .announce-thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
+    .announce-thumb .announce-del{
+        position:absolute; top:2px; right:2px; width:20px; height:20px; border-radius:50%;
+        background:rgba(195,33,33,0.9); color:#fff; border:none; font-size:12px; line-height:1;
+        cursor:pointer; display:flex; align-items:center; justify-content:center;
+    }
+    .admin-tx-row{
+        display:flex; align-items:center; gap:10px;
+        background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06);
+        border-radius:10px; padding:8px 10px;
+    }
+    .admin-tx-icon{
+        width:30px; height:30px; border-radius:8px; flex-shrink:0;
+        display:flex; align-items:center; justify-content:center; font-size:14px;
+    }
+    .admin-tx-info{ flex:1; min-width:0; }
+    .admin-tx-type{ font-size:11px; font-weight:700; color:#eef1f6; text-transform:uppercase; letter-spacing:0.5px; }
+    .admin-tx-detail{ font-size:10px; color:#8993a8; font-family:'Courier New', monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .admin-tx-time{ font-size:9px; color:#5a6272; margin-top:1px; }
+    .admin-tx-amount{ font-family:'Courier New', monospace; font-weight:bold; font-size:13px; color:var(--cashin); flex-shrink:0; }
+    .admin-empty{ text-align:center; color:#6e7890; font-size:12px; padding:30px 10px; }
+
+    .admin-footer{
+        padding:12px 16px; border-top:1px solid rgba(255,255,255,0.08); flex-shrink:0;
+    }
+    .admin-clear-btn{
+        width:100%; padding:11px; border:none; border-radius:10px; cursor:pointer;
+        font-weight:700; letter-spacing:0.5px; font-size:12px; text-transform:uppercase;
+        background:linear-gradient(160deg, var(--danger), var(--danger-dark)); color:#fff;
+    }
+    .admin-clear-btn:active{ transform:scale(0.97); }
+
+    /* ============ START / FULLSCREEN OVERLAY (LOCK SCREEN) ============ */
+    #start-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 999;
+        overflow: hidden;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        background: linear-gradient(180deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+        color: #ffffff;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        padding: 40px 20px;
+    }
+
+    .header {
+        text-align: center;
+        width: 100%;
+        margin-top: 10px;
+    }
+
+    .header h1 {
+        font-size: 2.3rem;
+        font-weight: 900;
+        color: #00ffcc;
+        text-shadow: 0 4px 15px rgba(0, 255, 204, 0.3);
+        margin-bottom: 5px;
+    }
+
+    .logo-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 15px;
+        width: 100%;
+        max-width: 340px;
+        padding: 20px;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 20px;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .logo-row {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        width: 100%;
+        gap: 12px;
+    }
+
+    .brand-logo {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        border-radius: 12px;
+        height: 65px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        font-size: 1.1rem;
+        cursor: pointer;
+        transition: transform 0.1s ease;
+    }
+
+    .brand-logo:active { transform: scale(0.95); }
+
+    .logo-landbank {
+        width: 100%;
+        background: linear-gradient(135deg, #006633 0%, #114b2d 100%);
+        color: #ffcc00;
+        border: 2px solid #ffcc00;
+    }
+    
+    .logo-landbank span {
+        font-size: 0.75rem;
+        color: #ffffff;
+        font-weight: normal;
+        margin-top: 2px;
+        letter-spacing: 0.5px;
+    }
+
+    .logo-gcash { width: 48%; background: #0052cc; color: #ffffff; font-style: italic; font-size: 1.3rem; }
+    .logo-bdo { width: 48%; background: #f2a900; color: #003366; font-size: 1.4rem; font-weight: 900; }
+
+    .services-text {
+        font-size: 0.85rem;
+        opacity: 0.7;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+    }
+
+    .action-area { width: 100%; max-width: 340px; margin-bottom: 10px; }
+    .tap-btn {
+        width: 100%;
+        background: linear-gradient(135deg, #00ff87 0%, #60efff 100%);
+        color: #003322;
+        border: none;
+        padding: 20px;
+        font-size: 1.5rem;
+        font-weight: 800;
+        border-radius: 40px;
+        box-shadow: 0 8px 25px rgba(0, 255, 135, 0.4);
+        text-transform: uppercase;
+        animation: modernBounce 2s infinite ease-in-out;
+        cursor: pointer;
+    }
+
+    @keyframes modernBounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+    }
+
+    body.launched #start-overlay{ display:none; }
+
+    .status{
+        background:#000; padding: clamp(4px, 1vh, 10px) clamp(6px, 1.2vw, 12px); border-radius:10px;
+        height: clamp(26px, 8vh, 80px); overflow:auto;
+        font-family:'Courier New', monospace; font-size: clamp(8px, 1.6vh, 12px); color:#8fdcff;
+        margin-top: clamp(3px, 1vh, 10px);
+        border: 1px solid #222;
+    }
+
+    #toast{
+        position:fixed;
+        bottom: max(24px, env(safe-area-inset-bottom));
+        left:50%;
+        transform:translateX(-50%) translateY(16px);
+        background:linear-gradient(160deg, var(--danger), var(--danger-dark));
+        color:#fff;
+        font-family:'Segoe UI',Arial,sans-serif;
+        font-weight:700;
+        letter-spacing:0.3px;
+        font-size: clamp(11px, 1.8vh, 15px);
+        padding: 12px 22px;
+        border-radius:12px;
+        box-shadow:0 10px 24px rgba(0,0,0,0.5);
+        z-index:2000;
+        max-width:90vw;
+        text-align:center;
+        opacity:0;
+        pointer-events:none;
+        transition:opacity 0.22s ease, transform 0.22s ease;
+    }
+    #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+    .offline-notice{
+        display:none;
+        background:rgba(255,59,59,0.12);
+        border:1.5px dashed var(--danger);
+        border-radius:10px;
+        padding: clamp(8px, 1.6vh, 14px);
+        margin-top: clamp(6px, 1.2vh, 12px);
+        color:#ff8a8a;
+        font-family:'Courier New', monospace;
+        font-size: clamp(11px, 1.9vh, 15px);
+        font-weight:bold;
+        text-align:center;
+        letter-spacing:0.5px;
+    }
+    .offline-notice.show{ display:block; }
+    input:disabled{ opacity:0.5; cursor:not-allowed; }
+
+    /* ============ PHOTO BOOTH ============ */
+    .photo-step{ display:flex; flex-direction:column; gap:10px; min-height:0; flex:1; }
+    .photo-pkg-list{ display:flex; flex-direction:column; gap:8px; }
+    .photo-pkg{
+        background:#2a2f3a; border:2px solid #454d5e; border-radius:12px;
+        padding: clamp(7px, 1.4vh, 12px); display:flex; align-items:center; gap:12px;
+        cursor:pointer; transition:border-color .15s, background .15s;
+    }
+    .photo-pkg:active{ transform:scale(0.98); }
+    .photo-pkg.selected{ border-color:var(--photo); background:rgba(255,45,120,0.1); }
+    .pkg-swatch{
+        width: clamp(30px, 6vh, 42px); height: clamp(42px, 8.5vh, 58px); flex-shrink:0;
+        background:#eee6d8; border-radius:3px; display:grid; gap:1.5px; padding:3px;
+    }
+    .pkg-swatch div{ background:#a89a80; border-radius:1px; }
+    .pkg-swatch.g2x2{ grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(3,1fr); }
+    .pkg-swatch.g1x1{ grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(6,1fr); }
+    .pkg-swatch.gmix{ grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(4,1fr) repeat(2,0.6fr); }
+    .pkg-swatch.gmix div:nth-child(-n+4){ grid-row:span 2; }
+    .pkg-info{ min-width:0; }
+    .pkg-title{ font-size: clamp(12px, 2vh, 14px); font-weight:bold; color:#fff; }
+    .pkg-sub{ font-size: clamp(9px, 1.5vh, 11px); color:#8a92a3; margin-top:1px; }
+
+    #photo-viewfinder{
+        position:relative; width:100%; max-width:210px; margin:0 auto;
+        aspect-ratio:3/4; max-height:38vh; background:#000;
+        border-radius:12px; overflow:hidden; border:3px solid var(--photo);
+        box-shadow:inset 0 0 20px rgba(0,0,0,0.8);
+    }
+    #photo-video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+    .photo-vf-frame{ position:absolute; inset:8px; border:1.5px dashed rgba(255,255,255,0.35); border-radius:8px; pointer-events:none; }
+    #photo-countdown{
+        position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+        font-family:'Courier New', monospace; font-size: clamp(48px, 12vh, 72px); font-weight:bold;
+        color:var(--led-amber); text-shadow:0 0 16px rgba(0,0,0,0.7);
+    }
+    #photo-flash{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
+
+    #photo-canvas{ width:100%; max-width:170px; margin:0 auto; display:block; border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+    .photo-note{ font-size: clamp(9px, 1.5vh, 11px); color:#8a92a3; text-align:center; line-height:1.5; }
+</style>
+</head>
+<body>
+
+<!-- TIMED LOCK SCREEN / OVERLAY -->
+<div id="start-overlay">
+    <div class="header">
+        <h1>SMART KIOSK</h1>
+        <p>Cash-In & Loading Station</p>
+    </div>
+
+    <div class="logo-container">
+        <div class="brand-logo logo-landbank" onclick="openLandbankApp()">
+            LANDBANK
+            <span>Tap para mag-Balance Inquiry</span>
+        </div>
+        
+        <div class="logo-row">
+            <div class="brand-logo logo-gcash">GCash</div>
+            <div class="brand-logo logo-bdo">BDO</div>
+        </div>
+
+        <div class="services-text">Available Services</div>
+    </div>
+
+    <div class="action-area">
+        <button class="tap-btn" id="start-btn" onclick="launchKiosk()">
+            TAP TO START
+        </button>
+    </div>
+</div>
+
+<div class="cabinet">
+    <div class="screw tl"></div> <div class="screw tr"></div>
+    <div class="screw bl"></div> <div class="screw br"></div>
+
+    <div class="admin-gear" onclick="openAdminPin()" title="Admin">⚙</div>
+
+    <div class="left-panel">
+        <div>
+            <div class="brand">PISO TERMINAL SYSTEM v4.0 <span>● ONLINE</span></div>
+            
+            <div class="display">
+                <div class="display-row">
+                    <span class="display-label">INSERTED COINS:</span>
+                    <span class="display-credits" id="credits-val">₱0.00</span>
+                </div>
+                <div class="display-sub blink" id="display-msg">READY TO SERVE... SELECT SYSTEM MODE</div>
+            </div>
+        </div>
+
+        <div class="screens-wrap" style="flex-grow: 1; display: flex; flex-direction: column;">
+            
+            <!-- MENU SCREEN -->
+            <div class="screen active" id="scr-menu">
+                <div class="screen-title">Pumili ng Serbisyo</div>
+                <div class="btn-grid">
+                    <button class="mbtn load" onclick="openScreen('scr-load', 'E-LOAD SYSTEM: ENTER MOBILE NUMBER')">
+                        <span class="icon">📱</span> <span class="label">E-Load</span> <span class="sub">ALL NETWORKS</span>
+                    </button>
+                    <button class="mbtn cashin" onclick="openScreen('scr-cashin', 'E-MONEY SYSTEM: ENTER ACCOUNT NUMBER')">
+                        <span class="icon">💸</span> <span class="label">Cash-In</span> <span class="sub">GCASH / MAYA</span>
+                    </button>
+                    <button class="mbtn paybill" style="display:none;" onclick="openScreen('scr-pay', 'PAY BILLS: INPUT ACCOUNT DETAILS')">
+                        <span class="icon">🧾</span> <span class="label">Pay Bills</span> <span class="sub">UTILITIES</span>
+                    </button>
+                    <button class="mbtn photo" onclick="openScreen('scr-photo', 'PHOTO BOOTH: INSERT COINS TO START')">
+                        <span class="icon">📸</span> <span class="label">Photo Booth</span> <span class="sub">PRINT PIC</span>
+                    </button>
+                    <button class="mbtn cignal" onclick="openScreen('scr-cignal', 'CIGNAL TV: INPUT ACCOUNT NO.')">
+                        <span class="icon">📡</span> <span class="label">Cignal TV</span> <span class="sub">SATELLITE</span>
+                    </button>
+                    <button class="mbtn landbank" onclick="openLandbankApp()">
+                        <span class="icon">🏦</span> <span class="label">Landbank</span> <span class="sub">MOBILE BANKING</span>
+                    </button>
+                    <button class="mbtn danger" onclick="cancelTransaction()">
+                        <span class="icon">❌</span> <span class="label">Cancel</span> <span class="sub">REFUND COINS</span>
+                    </button>
+                </div>
+                <div class="announce-box" id="announce-box">
+                    <div class="announce-empty" id="announce-empty">📢 Walang anunsyo</div>
+                    <div class="announce-dots" id="announce-dots"></div>
+                </div>
+            </div>
+
+            <!-- OTHER INTERACTIVE SCREENS -->
+            <div class="screen" id="scr-load">
+                <div class="screen-title">📱 E-Load Operator</div>
+                <div class="field-label">Mobile Number (09XXXXXXXXX):</div>
+                <input type="text" id="phone-input" placeholder="09" readonly inputmode="none" enterkeyhint="done" autocomplete="off">
+                <div class="field-label">Network Provider:</div>
+                <select id="network-select" onchange="populateLoadPromos()">
+                    <option>SMART / TNT</option>
+                    <option>GLOBE / TM</option>
+                    <option>DITO TELECOM</option>
+                </select>
+                <div class="field-label">Promo (nagbabago depende sa Network):</div>
+                <select id="load-promo-select"></select>
+                <div class="field-label" id="load-fee-note" style="color:#ffb84a;">+ ₱5 service fee</div>
+                <button class="mbtn back" onclick="openScreen('scr-menu', 'READY TO SERVE...')">◀ BUMALIK SA PILIPINAN</button>
+            </div>
+
+            <div class="screen" id="scr-cashin">
+                <div class="screen-title">💸 Wallet Cash-In</div>
+                <div class="field-label">Uri ng E-Wallet:</div>
+                <select id="cashin-type-select">
+                    <option>GCash</option>
+                    <option>Maya</option>
+                    <option>ShopeePay</option>
+                    <option>GrabPay</option>
+                    <option>Coins.ph</option>
+                </select>
+                <div class="field-label">Wallet Account Number:</div>
+                <input type="text" id="cashin-input" placeholder="Mag-type gamit ang Keypad..." readonly inputmode="none" enterkeyhint="done" autocomplete="off">
+                <div class="field-label">Halaga na Ica-Cash-In (₱):</div>
+                <input type="text" id="cashin-amount-input" placeholder="Piliin sa baba o mag-type" readonly inputmode="none" enterkeyhint="done" autocomplete="off">
+                <div class="amount-presets" id="cashin-amount-presets">
+                    <button type="button" class="amount-chip cashin-chip" onclick="setCashinAmount(50)">₱50</button>
+                    <button type="button" class="amount-chip cashin-chip" onclick="setCashinAmount(100)">₱100</button>
+                    <button type="button" class="amount-chip cashin-chip" onclick="setCashinAmount(200)">₱200</button>
+                    <button type="button" class="amount-chip cashin-chip" onclick="setCashinAmount(300)">₱300</button>
+                    <button type="button" class="amount-chip cashin-chip" onclick="setCashinAmount(500)">₱500</button>
+                    <button type="button" class="amount-chip cashin-chip" onclick="setCashinAmount(1000)">₱1000</button>
+                </div>
+                <div class="field-label" id="cashin-fee-note" style="color:#ffb84a;">+ ₱10 service fee</div>
+                <button class="mbtn back" onclick="openScreen('scr-menu', 'READY TO SERVE...')">◀ BUMALIK SA PILIPINAN</button>
+            </div>
+
+            <div class="screen" id="scr-pay">
+                <div class="screen-title">🧾 Bills Payment</div>
+                <div class="field-label">Account Number mula sa Bill:</div>
+                <input type="text" id="pay-input" placeholder="I-type ang account details..." readonly inputmode="none" enterkeyhint="done" autocomplete="off">
+                <button class="mbtn back" onclick="openScreen('scr-menu', 'READY TO SERVE...')">◀ BACK</button>
+            </div>
+            
+            <!-- PHOTO BOOTH INTERACTIVE SCREEN -->
+            <div class="screen" id="scr-photo">
+                <div class="screen-title">📸 Pro Photo Studio Kiosk</div>
+
+                <!-- STEP A: Package Picker -->
+                <div class="photo-step" id="photo-step-pick">
+                    <div class="field-label" style="margin:0;">Piliin ang Package (4R Paper):</div>
+                    <div class="photo-pkg-list">
+                        <div class="photo-pkg selected" id="pkg-2x2" data-price="15" onclick="selectPhotoPackage('2x2')">
+                            <div class="pkg-swatch g2x2"><div></div><div></div><div></div><div></div><div></div><div></div></div>
+                            <div class="pkg-info">
+                                <div class="pkg-title">Puro 2x2</div>
+                                <div class="pkg-sub">6 pcs sa 4R • ₱15.00</div>
+                            </div>
+                        </div>
+                        <div class="photo-pkg" id="pkg-1x1" data-price="10" onclick="selectPhotoPackage('1x1')">
+                            <div class="pkg-swatch g1x1"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+                            <div class="pkg-info">
+                                <div class="pkg-title">Puro 1x1</div>
+                                <div class="pkg-sub">24 pcs sa 4R • ₱10.00</div>
+                            </div>
+                        </div>
+                        <div class="photo-pkg" id="pkg-mix" data-price="20" onclick="selectPhotoPackage('mix')">
+                            <div class="pkg-swatch gmix"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+                            <div class="pkg-info">
+                                <div class="pkg-title">Package (Halo)</div>
+                                <div class="pkg-sub">4 pcs 2x2 + 8 pcs 1x1 • ₱20.00</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns: 1.2fr 0.8fr; gap: 10px;">
+                        <button class="mbtn photo" onclick="startPhotoCapture()" style="padding:12px;">
+                            <span class="icon">📸</span> <span class="label">MAGPATULOY</span>
+                        </button>
+                        <button class="mbtn back" onclick="openScreen('scr-menu', 'READY TO SERVE...')" style="margin:0; padding:12px;">◀ BACK</button>
+                    </div>
+                </div>
+
+                <!-- STEP B: Camera Capture -->
+                <div class="photo-step" id="photo-step-capture" style="display:none;">
+                    <div id="photo-viewfinder">
+                        <video id="photo-video" autoplay playsinline muted></video>
+                        <div class="photo-vf-frame"></div>
+                        <div id="photo-countdown">3</div>
+                        <div id="photo-flash"></div>
+                    </div>
+                    <div class="photo-note" id="photo-capture-label">Isang jepret lang — awtomatiko itong kokopyahin para punuin ang buong 4R.</div>
+                    <div style="display:grid; grid-template-columns: 1.2fr 0.8fr; gap: 10px;">
+                        <button class="mbtn photo" onclick="capturePhotoShot()" style="padding:12px;">
+                            <span class="icon">📸</span> <span class="label">KUNAN (START)</span>
+                        </button>
+                        <button class="mbtn back" onclick="backToPhotoPick()" style="margin:0; padding:12px;">◀ PACKAGE</button>
+                    </div>
+                </div>
+
+                <!-- STEP C: Preview / Print / Share -->
+                <div class="photo-step" id="photo-step-preview" style="display:none;">
+                    <canvas id="photo-canvas" width="1200" height="1800"></canvas>
+                    <div class="photo-note">I-print gamit ang Bluetooth printer, o ipadala sa ibang cellphone.</div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                        <button class="mbtn cashin" onclick="printPhotoBooth()" style="padding:10px;">
+                            <span class="icon">🖶</span> <span class="label" style="font-size:clamp(10px,2vh,13px);">I-PRINT</span>
+                        </button>
+                        <button class="mbtn load" onclick="sharePhotoBooth()" style="padding:10px;">
+                            <span class="icon">📤</span> <span class="label" style="font-size:clamp(10px,2vh,13px);">IPADALA</span>
+                        </button>
+                        <button class="mbtn back" onclick="retakePhotoBooth()" style="margin:0; padding:10px;">🔁 ULITIN</button>
+                        <button class="mbtn back" onclick="finishPhotoBooth()" style="margin:0; padding:10px;">◀ MENU</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="screen" id="scr-cignal">
+                <div class="screen-title">📡 Satellite Reloading</div>
+                <div class="field-label">Uri ng Cignal:</div>
+                <select id="cignal-type-select" onchange="populateCignalPromos()">
+                    <option>Cignal Satellite (Direct)</option>
+                    <option>G Sat (GSat)</option>
+                    <option>Cignal Play (Digital Box)</option>
+                </select>
+                <div class="field-label">Promo:</div>
+                <select id="cignal-promo-select"></select>
+                <div class="field-label" id="cignal-fee-note" style="color:#ffb84a;">+ ₱5 service fee</div>
+                <div class="field-label">Cignal CCA / Account Number:</div>
+                <input type="text" id="cignal-input" placeholder="I-type ang Cignal account..." readonly inputmode="none" enterkeyhint="done" autocomplete="off">
+                <div class="offline-notice" id="cignal-offline-notice">⚠ SORRY, OFFLINE PO. Walang koneksyon sa Cignal server ngayon. Pakisubukan ulit mamaya.</div>
+                <button class="mbtn back" onclick="openScreen('scr-menu', 'READY TO SERVE...')">◀ BACK</button>
+            </div>
+
+        </div>
+
+        <div class="status" id="status-log">> SYSTEM BOOT COMPLETED SUCCESSFULLY.<br>> ENGINE RUNNING...</div>
+    </div>
+
+    <div class="right-panel" id="right-panel">
+        <div class="keypad-container">
+            <div class="keypad-label">Mekanikal na Keypad</div>
+            <div class="keypad-grid">
+                <button class="kbtn" onclick="pressKey('1')">1</button>
+                <button class="kbtn" onclick="pressKey('2')">2</button>
+                <button class="kbtn" onclick="pressKey('3')">3</button>
+                <button class="kbtn" onclick="pressKey('4')">4</button>
+                <button class="kbtn" onclick="pressKey('5')">5</button>
+                <button class="kbtn" onclick="pressKey('6')">6</button>
+
+                <button class="kbtn" onclick="pressKey('7')">7</button>
+                <button class="kbtn" onclick="pressKey('8')">8</button>
+                <button class="kbtn" onclick="pressKey('9')">9</button>
+                <button class="kbtn" onclick="pressKey('0')">0</button>
+                <button class="kbtn action clear" onclick="pressClear()">CLR</button>
+                <button class="kbtn action enter" onclick="pressEnter()">ENT</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ============ ADMIN PIN LOCK MODAL ============ -->
+<div class="admin-overlay" id="admin-pin-overlay">
+    <div class="admin-pin-box">
+        <h3>🔒 Admin Access</h3>
+        <div class="sub">I-type ang 4-digit PIN</div>
+        <div class="pin-dots" id="pin-dots">
+            <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+        </div>
+        <div class="pin-grid">
+            <button type="button" class="pin-key" onclick="pinPress('1')">1</button>
+            <button type="button" class="pin-key" onclick="pinPress('2')">2</button>
+            <button type="button" class="pin-key" onclick="pinPress('3')">3</button>
+            <button type="button" class="pin-key" onclick="pinPress('4')">4</button>
+            <button type="button" class="pin-key" onclick="pinPress('5')">5</button>
+            <button type="button" class="pin-key" onclick="pinPress('6')">6</button>
+            <button type="button" class="pin-key" onclick="pinPress('7')">7</button>
+            <button type="button" class="pin-key" onclick="pinPress('8')">8</button>
+            <button type="button" class="pin-key" onclick="pinPress('9')">9</button>
+            <button type="button" class="pin-key wide" onclick="pinBackspace()">⌫</button>
+            <button type="button" class="pin-key" onclick="pinPress('0')">0</button>
+            <button type="button" class="pin-key wide" onclick="pinClear()">C</button>
+        </div>
+        <button type="button" class="admin-pin-cancel" onclick="closeAdminPin()">Kanselahin</button>
+    </div>
+</div>
+
+<!-- ============ ADMIN DASHBOARD MODAL ============ -->
+<div class="admin-overlay" id="admin-dashboard-overlay">
+    <div class="admin-panel">
+        <div class="admin-header">
+            <h3>🛠 Admin Dashboard</h3>
+            <div class="admin-header-btns">
+                <button type="button" class="admin-icon-btn" onclick="loadAdminTransactions()" title="Refresh">⟳</button>
+                <button type="button" class="admin-icon-btn" onclick="closeAdminDashboard()" title="Isara">✕</button>
+            </div>
+        </div>
+        <div class="admin-body">
+            <div class="admin-stats" id="admin-stats"></div>
+
+            <div style="margin-bottom:14px;">
+                <div style="font-size:12px; letter-spacing:1px; text-transform:uppercase; color:#8993a8; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                    📢 Ad Slideshow (Larawan sa Menu)
+                </div>
+                <input type="file" id="announce-file-input" accept="image/*" multiple style="display:none;" onchange="handleAnnouncementFiles(this.files)">
+                <button type="button" class="admin-clear-btn" style="background:#1e56c9; border-color:#153f94; margin-bottom:8px;" onclick="document.getElementById('announce-file-input').click()">➕ Magdagdag ng Larawan</button>
+                <div id="announce-admin-list" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+            </div>
+
+            <div class="admin-tx-list" id="admin-tx-list">
+                <div class="admin-empty">Naglo-load ang mga transaksyon...</div>
+            </div>
+        </div>
+        <div class="admin-footer">
+            <button type="button" class="admin-clear-btn" id="admin-clear-btn" onclick="clearAllTransactions()">🗑 I-clear Lahat ng Records</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let activeInputId = "phone-input";
+    const ADMIN_PIN = "1234"; 
+    let pinBuffer = "";
+    let clearArmed = false;
+
+    // ============ AUTO LOCK SYSTEM (5 MINUTES IDLE) ============
+    let idleTimer = null;
+    function resetIdleTimer() {
+        clearTimeout(idleTimer);
+        // Magla-lock lang kapag kasalukuyang tumatakbo ang kiosk mode (.launched)
+        if (document.body.classList.contains('launched')) {
+            idleTimer = setTimeout(lockMachine, 300000); // 5 minuto = 300,000 ms
+        }
+    }
+    function lockMachine() {
+        document.body.classList.remove('launched');
+        cancelTransaction();
+        logAction("Machine locked dahil walang gumagamit sa loob ng 5 minuto.");
+    }
+    // Subaybayan ang lahat ng galaw ng user sa screen upang i-reset ang timer
+    ['click', 'touchstart', 'mousemove', 'keydown'].forEach(evt => {
+        document.addEventListener(evt, resetIdleTimer, true);
+    });
+
+    // ============ ATM-STYLE BUTTON SOUND ENGINE ============
+    let sfxCtx = null;
+    function getSfxCtx() {
+        if (!sfxCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) sfxCtx = new AC();
+        }
+        if (sfxCtx && sfxCtx.state === 'suspended') sfxCtx.resume();
+        return sfxCtx;
+    }
+    function playTone(freq, dur, delay = 0, type = 'square', vol = 0.06) {
+        const ctx = getSfxCtx();
+        if (!ctx) return;
+        const t0 = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t0); osc.stop(t0 + dur + 0.02);
+    }
+    function sfxKey() { playTone(1250, 0.06); }                       
+    function sfxConfirm() { playTone(950, 0.07); playTone(1500, 0.09, 0.08); } 
+    function sfxBack() { playTone(500, 0.09); }                       
+    function sfxError() { playTone(220, 0.12); playTone(180, 0.14, 0.1); } 
+
+    document.addEventListener('click', function (e) {
+        const el = e.target.closest('button, [onclick], .photo-pkg, .admin-gear, .size-option, .brand-logo');
+        if (!el) return;
+        if (el.matches('.kbtn.clear, .pin-key.wide, .mbtn.back, .mbtn.danger, .admin-clear-btn, .admin-pin-cancel')) sfxBack();
+        else if (el.matches('.kbtn.enter, #start-btn, .mbtn.photo, .mbtn.load, .mbtn.cashin, .mbtn.paybill, .mbtn.cignal, .mbtn.landbank')) sfxConfirm();
+        else sfxKey();
+    }, true);
+    
+    document.addEventListener('pointerdown', getSfxCtx, { once: true });
+
+    async function launchKiosk() {
+        const el = document.documentElement;
+        try {
+            if (el.requestFullscreen) await el.requestFullscreen();
+            else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen(); 
+            else if (el.mozRequestFullScreen) await el.mozRequestFullScreen();
+        } catch (err) {
+            console.log("Fullscreen not available:", err);
+        }
+
+        document.body.classList.add('launched');
+        logAction("Pumasok sa fullscreen mode.");
+        resetIdleTimer(); // Simulan ang pagbibilang ng 5 seconds idle activity
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement) {
+            document.body.classList.remove('launched');
+            clearTimeout(idleTimer);
+        }
+    });
+
+    function openLandbankApp() {
+        const LANDBANK_FEE = 5;
+        showToast("💳 May ₱5 service fee sa paggamit ng Landbank.");
+        logAction("Landbank Access: ₱" + LANDBANK_FEE + " service fee.");
+        recordTransaction("Landbank", "Bank App Access - ₱" + LANDBANK_FEE + " service fee", LANDBANK_FEE);
+
+        const playStoreUrl = "https://play.google.com/store/apps/details?id=com.landbank.mobilebanking";
+        const appIntentUrl = "intent://open#Intent;scheme=https;package=com.landbank.mobilebanking;S.browser_fallback_url=" + encodeURIComponent(playStoreUrl) + ";end";
+
+        let didHide = false;
+        function onVisibilityChange() {
+            if (document.hidden) {
+                didHide = true;
+            }
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange);
+
+        window.location.href = appIntentUrl;
+
+        setTimeout(function () {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            // Only fall back to Play Store if the app never actually opened
+            // (i.e. this tab never went into the background).
+            if (!didHide) {
+                window.location.href = playStoreUrl;
+            }
+        }, 1500);
+    }
+
+    document.querySelectorAll('input[readonly]').forEach(inp => {
+        inp.addEventListener('focus', () => inp.blur());
+        inp.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            inp.blur();
+            selectField(inp.id);
+        }, { passive: false });
+        inp.addEventListener('click', () => selectField(inp.id));
+    });
+
+    function showToast(msg, duration = 2500) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(t._hideTimer);
+        t._hideTimer = setTimeout(() => { t.classList.remove('show'); }, duration);
+    }
+
+    function isDeviceOnline() {
+        return navigator.onLine;
+    }
+
+    function updateCignalStatus() {
+        const notice = document.getElementById('cignal-offline-notice');
+        const input = document.getElementById('cignal-input');
+        const isCignalScreenActive = document.getElementById('scr-cignal').classList.contains('active');
+
+        if (!isDeviceOnline()) {
+            notice.classList.add('show');
+            input.setAttribute('disabled', 'disabled');
+            if (isCignalScreenActive) {
+                document.getElementById('display-msg').innerText = "CIGNAL: SORRY, OFFLINE PO";
+            }
+        } else {
+            notice.classList.remove('show');
+            input.removeAttribute('disabled');
+            if (isCignalScreenActive) {
+                document.getElementById('display-msg').innerText = "CIGNAL TV: INPUT ACCOUNT NO.";
+            }
+        }
+    }
+
+    window.addEventListener('online', () => { updateCignalStatus(); logAction("Bumalik ang Cignal connection. Online na ulit."); });
+    window.addEventListener('offline', () => { updateCignalStatus(); logAction("Naputol ang Cignal connection. OFFLINE."); });
+
+    function openScreen(screenId, ledMessage) {
+        document.querySelectorAll('.screen').forEach(scr => scr.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        document.getElementById('display-msg').innerText = ledMessage;
+        
+        if(screenId === 'scr-load') activeInputId = "phone-input";
+        else if(screenId === 'scr-cashin') activeInputId = "cashin-input";
+        else if(screenId === 'scr-pay') activeInputId = "pay-input";
+        else if(screenId === 'scr-cignal') activeInputId = "cignal-input";
+
+        if (screenId === 'scr-load') {
+            populateLoadPromos();
+        }
+        if (screenId === 'scr-cashin') {
+            document.getElementById('cashin-amount-input').value = "";
+            document.querySelectorAll('.cashin-chip').forEach(c => c.classList.remove('selected'));
+        }
+
+        // Kapag bumalik sa main menu (pindot ng BACK), burahin lahat ng na-type na
+        // input para walang matirang datos ang susunod na gagamit ng makina.
+        if (screenId === 'scr-menu') {
+            const phoneEl = document.getElementById('phone-input');
+            if (phoneEl) phoneEl.value = "09";
+            const cashinEl = document.getElementById('cashin-input');
+            if (cashinEl) cashinEl.value = "";
+            const cashinAmountEl = document.getElementById('cashin-amount-input');
+            if (cashinAmountEl) cashinAmountEl.value = "";
+            document.querySelectorAll('.cashin-chip').forEach(c => c.classList.remove('selected'));
+            const cashinTypeEl = document.getElementById('cashin-type-select');
+            if (cashinTypeEl) cashinTypeEl.selectedIndex = 0;
+            const payEl = document.getElementById('pay-input');
+            if (payEl) payEl.value = "";
+            const cignalEl = document.getElementById('cignal-input');
+            if (cignalEl) cignalEl.value = "";
+            const cignalTypeEl = document.getElementById('cignal-type-select');
+            if (cignalTypeEl) cignalTypeEl.selectedIndex = 0;
+            document.querySelectorAll('.amount-chip').forEach(c => c.classList.remove('selected'));
+            logAction("Na-cancel ang transaksyon, na-clear ang mga input.");
+        }
+
+        updateActiveFieldHighlight();
+
+        const needsKeypad = ['scr-load', 'scr-cashin', 'scr-pay', 'scr-cignal'].includes(screenId);
+        document.getElementById('right-panel').classList.toggle('show-keypad', needsKeypad);
+
+        if (screenId === 'scr-cignal') { updateCignalStatus(); populateCignalPromos(); }
+
+        if (screenId === 'scr-photo') {
+            showPhotoStep('photo-step-pick');
+        } else {
+            stopPhotoStream();
+        }
+    }
+
+    function selectField(inputId) {
+        activeInputId = inputId;
+        updateActiveFieldHighlight();
+        logAction("Piniling i-edit: " + inputId);
+    }
+
+    function updateActiveFieldHighlight() {
+        document.querySelectorAll('input[readonly]').forEach(inp => {
+            inp.classList.toggle('field-active', inp.id === activeInputId);
+        });
+    }
+
+    function setCashinAmount(value) {
+        document.getElementById('cashin-amount-input').value = String(value);
+        document.querySelectorAll('.cashin-chip').forEach(chip => {
+            chip.classList.toggle('selected', chip.textContent.trim() === ("₱" + value));
+        });
+        activeInputId = "cashin-amount-input";
+        updateActiveFieldHighlight();
+        logAction("Napiling halaga na ica-cash-in: ₱" + value);
+    }
+
+    function pressKey(num) {
+        if (activeInputId === "cignal-input" && !isDeviceOnline()) {
+            showToast("⚠ SORRY, OFFLINE PO. Walang Cignal connection.");
+            return;
+        }
+        let currentField = document.getElementById(activeInputId);
+        const maxLen = (activeInputId === "cashin-amount-input") ? 5 : 11;
+        if (currentField && currentField.value.length < maxLen) {
+            currentField.value += num;
+            if (activeInputId === "cashin-amount-input") {
+                document.querySelectorAll('.cashin-chip').forEach(chip => chip.classList.remove('selected'));
+            }
+            logAction("Pindot Botton: " + num);
+        }
+    }
+
+    function pressClear() {
+        let currentField = document.getElementById(activeInputId);
+        if (currentField) {
+            const minLen = (activeInputId === "phone-input") ? 2 : 0; // "09" prefix di dapat mabura
+            if (currentField.value.length > minLen) {
+                currentField.value = currentField.value.slice(0, -1);
+            }
+            if (activeInputId === "cashin-amount-input") {
+                document.querySelectorAll('.cashin-chip').forEach(chip => chip.classList.remove('selected'));
+            }
+            logAction("Binura ang isang numero.");
+        }
+    }
+
+    // ============ E-LOAD PROMO LIST (DEPENDE SA NETWORK) ============
+    // Paalala: madalas nagbabago ang totoong presyo/promo ng mga telco - ito ay
+    // default seed lang, i-verify/i-update paminsan-minsan.
+    const LOAD_PROMOS = {
+        "SMART / TNT": [
+            "UTP15 - ₱15 - Unli tri-net calls/texts (Smart/TNT/Sun), 2 araw",
+            "GIGA50 - ₱50 - 1GB data + unli texts, 3 araw",
+            "GIGA70 - ₱70 - 1GB data + unli calls/texts sa Smart/TNT/Sun, 7 araw",
+            "ALLDATA75 - ₱75 - Data + unli all-net calls, 3 araw",
+            "GIGA99 - ₱99 - Mas malaking data bundle, 7 araw",
+            "REGULARLOAD100 - ₱100 - Plain load, walang promo"
+        ],
+        "GLOBE / TM": [
+            "ANS10 - ₱10 - All-Net Surf 10, unli calls/texts + data, 1 araw",
+            "AN20 - ₱20 - Unli all-net calls/texts + 600MB data, 2 araw",
+            "ANS30 - ₱30 - All-Net Surf 30, mas malaking data, 3 araw",
+            "GOSURF50 - ₱50 - 2GB data + unli FB, 3 araw",
+            "REGULARLOAD100 - ₱100 - Plain load, walang promo"
+        ],
+        "DITO TELECOM": [
+            "DITO10 - ₱10 - Basic data package, 1 araw",
+            "DITO20 - ₱20 - Data + unli DITO-to-DITO calls, 3 araw",
+            "DITO50 - ₱50 - Mas malaking data bundle, 7 araw",
+            "REGULARLOAD100 - ₱100 - Plain load, walang promo"
+        ]
+    };
+
+    function populateLoadPromos() {
+        const networkEl = document.getElementById('network-select');
+        const promoEl = document.getElementById('load-promo-select');
+        if (!networkEl || !promoEl) return;
+        const promos = LOAD_PROMOS[networkEl.value] || [];
+        promoEl.innerHTML = promos.map(p => `<option>${p}</option>`).join('');
+    }
+
+    // ============ SERVICE FEES (DAGDAG SA BAWAT TRANSACTION) ============
+    const SERVICE_FEE = {
+        load: 5,
+        cignal: 5,
+        cashin: 10
+    };
+
+    function pressEnter() {
+        if (activeInputId === "cignal-input" && !isDeviceOnline()) {
+            showToast("⚠ SORRY, OFFLINE PO. Hindi maproseso, walang Cignal connection.");
+            return;
+        }
+
+        const activeScreen = document.querySelector('.screen.active');
+        if (activeScreen && activeScreen.id === 'scr-load') {
+            const phoneVal = document.getElementById('phone-input').value;
+            const isPhoneValid = phoneVal.length === 11 && phoneVal.startsWith('09');
+
+            if (!isPhoneValid) {
+                showToast("⚠ Kulang o mali ang mobile number!");
+                return;
+            }
+
+            const networkVal = document.getElementById('network-select').value;
+            const loadPromoVal = document.getElementById('load-promo-select').value;
+            const priceMatch = loadPromoVal.match(/\d+/);
+            const baseLoad = priceMatch ? Number(priceMatch[0]) : 0;
+            const totalToPay = baseLoad + SERVICE_FEE.load;
+
+            document.getElementById('display-msg').innerText = "SUCCESS! IHULOG ANG ₱" + totalToPay.toFixed(2) + "...";
+            document.getElementById('credits-val').innerText = "₱" + totalToPay.toFixed(2);
+            logAction("Load Approved: " + phoneVal + " (" + networkVal + " - " + loadPromoVal + ") + ₱" + SERVICE_FEE.load + " fee = ₱" + totalToPay + ". Naghihintay ng barya.");
+            recordTransaction("E-Load", phoneVal + " (" + networkVal + " - " + loadPromoVal + ") + ₱" + SERVICE_FEE.load + " fee", totalToPay);
+            return;
+        }
+
+        if (activeScreen && activeScreen.id === 'scr-cashin') {
+            const walletVal = document.getElementById('cashin-input').value;
+            const amountVal = document.getElementById('cashin-amount-input').value;
+            const isWalletValid = walletVal.length >= 5;
+            const isAmountValid = amountVal.length > 0 && Number(amountVal) > 0;
+
+            if (!isWalletValid) {
+                showToast("⚠ Kulang o mali ang wallet account number!");
+                return;
+            }
+            if (!isAmountValid) {
+                showToast("⚠ Pumili o mag-type ng halaga na ica-cash-in!");
+                return;
+            }
+
+            const baseCashin = Number(amountVal);
+            const totalToPay = baseCashin + SERVICE_FEE.cashin;
+            const cashinTypeVal = document.getElementById('cashin-type-select').value;
+
+            document.getElementById('display-msg').innerText = "SUCCESS! IHULOG ANG ₱" + totalToPay.toFixed(2) + "...";
+            document.getElementById('credits-val').innerText = "₱" + totalToPay.toFixed(2);
+            logAction("Cash-In Approved: " + walletVal + " (" + cashinTypeVal + ") - ₱" + baseCashin + " + ₱" + SERVICE_FEE.cashin + " fee = ₱" + totalToPay + ". Naghihintay ng barya.");
+            recordTransaction("Cash-In", walletVal + " (" + cashinTypeVal + ") - Cash-In ₱" + baseCashin + " + ₱" + SERVICE_FEE.cashin + " fee", totalToPay);
+            return;
+        }
+
+        let currentField = document.getElementById(activeInputId);
+        if (currentField && currentField.value.length >= 5) {
+            const typeMap = { "pay-input": "Pay Bills", "cignal-input": "Cignal TV" };
+            let detailVal = currentField.value;
+            let totalToPay = 20; // default para sa Pay Bills (walang binagong presyo)
+
+            if (activeInputId === "cignal-input") {
+                const cignalTypeVal = document.getElementById('cignal-type-select').value;
+                const cignalPromoVal = document.getElementById('cignal-promo-select').value;
+                const priceMatch = cignalPromoVal.match(/\d+/);
+                const basePrice = priceMatch ? Number(priceMatch[0]) : 0;
+                totalToPay = basePrice + SERVICE_FEE.cignal;
+                detailVal = currentField.value + " (" + cignalTypeVal + " - " + cignalPromoVal + ") - ₱" + basePrice + " + ₱" + SERVICE_FEE.cignal + " fee";
+            }
+
+            document.getElementById('display-msg').innerText = "SUCCESS! IHULOG ANG ₱" + totalToPay.toFixed(2) + "...";
+            document.getElementById('credits-val').innerText = "₱" + totalToPay.toFixed(2);
+            logAction("Data Approved: " + detailVal + ". Naghihintay ng barya.");
+            recordTransaction(typeMap[activeInputId] || "Transaction", detailVal, totalToPay);
+        } else {
+            showToast("⚠ Kulang o mali ang account/mobile number!");
+        }
+    }
+
+    function cancelTransaction() {
+        document.getElementById('credits-val').innerText = "₱0.00";
+        document.getElementById('phone-input').value = "09";
+        document.getElementById('cashin-input').value = "";
+        document.getElementById('cashin-amount-input').value = "";
+        document.getElementById('pay-input').value = "";
+        document.getElementById('cignal-input').value = "";
+        openScreen('scr-menu', 'READY TO SERVE... SELECT SYSTEM MODE');
+        logAction("Kinansela ang operasyon. Barya ibinalik.");
+    }
+
+    function logAction(msg) {
+        const log = document.getElementById('status-log');
+        log.innerHTML += "<br>> " + msg;
+        log.scrollTop = log.scrollHeight;
+    }
+
+    // ============ PHOTO BOOTH LOGIC ============
+    let photoPkg = "2x2";
+    let photoStream = null;
+    let photoFacing = "user";
+    let photoShotDataUrl = null;
+    let photoCapturing = false;
+
+    const PHOTO_PACKAGES = {
+        "2x2": { price: 15, label: "Puro 2x2" },
+        "1x1": { price: 10, label: "Puro 1x1" },
+        "mix": { price: 20, label: "Package (Halo)" }
+    };
+
+    function selectPhotoPackage(pkg) {
+        photoPkg = pkg;
+        document.querySelectorAll('.photo-pkg').forEach(el => el.classList.remove('selected'));
+        document.getElementById('pkg-' + pkg).classList.add('selected');
+        document.getElementById('display-msg').innerText =
+            "PHOTO BOOTH: " + PHOTO_PACKAGES[pkg].label.toUpperCase() + " SELECTED (₱" + PHOTO_PACKAGES[pkg].price.toFixed(2) + ")";
+        logAction("Napiling package: " + PHOTO_PACKAGES[pkg].label + " (₱" + PHOTO_PACKAGES[pkg].price + ")");
+    }
+
+    function showPhotoStep(stepId) {
+        ['photo-step-pick', 'photo-step-capture', 'photo-step-preview'].forEach(id => {
+            document.getElementById(id).style.display = (id === stepId) ? 'flex' : 'none';
+        });
+    }
+
+    async function startPhotoCapture() {
+        photoShotDataUrl = null;
+        showPhotoStep('photo-step-capture');
+        document.getElementById('display-msg').innerText = "PHOTO BOOTH: TUMINGIN SA CAMERA...";
+        logAction("Pagpasok sa camera view para sa " + PHOTO_PACKAGES[photoPkg].label + ".");
+        await startPhotoStream();
+    }
+
+    async function startPhotoStream() {
+        stopPhotoStream();
+        const video = document.getElementById('photo-video');
+        try {
+            // Front camera LAMANG - "exact: user" ang ginagamit dito para hindi ito
+            // kailanman mag-fa-fallback sa back/environment camera kahit anong mangyari.
+            photoStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { exact: 'user' }, width: { ideal: 1080 }, height: { ideal: 1440 } },
+                audio: false
+            });
+            video.srcObject = photoStream;
+            video.style.transform = 'scaleX(-1)';
+        } catch (err) {
+            video.srcObject = null;
+            showToast("⚠ Hindi ma-access ang front camera. I-check ang permission.");
+            logAction("Camera error: " + err.message);
+        }
+    }
+
+    function stopPhotoStream() {
+        if (photoStream) { photoStream.getTracks().forEach(t => t.stop()); photoStream = null; }
+    }
+
+    function backToPhotoPick() {
+        stopPhotoStream();
+        showPhotoStep('photo-step-pick');
+        openScreen('scr-photo', 'PHOTO BOOTH: PUMILI NG PACKAGE');
+    }
+
+    function capturePhotoShot() {
+        if (photoCapturing) return;
+        const video = document.getElementById('photo-video');
+        if (!video.srcObject) { showToast("⚠ Wala pang camera stream."); return; }
+        photoCapturing = true;
+        let n = 3;
+        const cd = document.getElementById('photo-countdown');
+        cd.style.display = 'flex';
+        cd.textContent = n;
+        document.getElementById('display-msg').innerText = "CHEEZE IN... " + n;
+        const iv = setInterval(() => {
+            n--;
+            if (n > 0) {
+                cd.textContent = n;
+                document.getElementById('display-msg').innerText = "CHEEZE IN... " + n;
+            } else {
+                clearInterval(iv);
+                cd.style.display = 'none';
+                snapPhotoShot();
+            }
+        }, 700);
+    }
+
+    function snapPhotoShot() {
+        const video = document.getElementById('photo-video');
+        const c = document.createElement('canvas');
+        const vw = video.videoWidth || 720, vh = video.videoHeight || 960;
+        c.width = vw; c.height = vh;
+        const ctx = c.getContext('2d');
+        if (photoFacing === 'user') { ctx.translate(vw, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(video, 0, 0, vw, vh);
+
+        const flash = document.getElementById('photo-flash');
+        flash.style.transition = 'none'; flash.style.opacity = '0.85';
+        requestAnimationFrame(() => { flash.style.transition = 'opacity .35s'; flash.style.opacity = '0'; });
+
+        photoShotDataUrl = c.toDataURL('image/jpeg', 0.92);
+        photoCapturing = false;
+        document.getElementById('display-msg').innerText = "📸 FLASH! LITRATO NA-KUHA. GINAGAWA ANG 4R LAYOUT...";
+        logAction("Kumuha ng litrato para sa " + PHOTO_PACKAGES[photoPkg].label + ".");
+
+        stopPhotoStream();
+        buildPhotoComposition(() => {
+            showPhotoStep('photo-step-preview');
+            document.getElementById('display-msg').innerText = "LITRATO HANDA NA! I-PRINT O IPADALA.";
+            recordTransaction("Photo Booth", PHOTO_PACKAGES[photoPkg].label, PHOTO_PACKAGES[photoPkg].price);
+        });
+    }
+
+    function buildPhotoComposition(onDone) {
+        const canvas = document.getElementById('photo-canvas');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        const img = new Image();
+        img.onload = () => {
+            function drawCover(x, y, w, h) {
+                const ir = img.width / img.height, dr = w / h;
+                let sx, sy, sw, sh;
+                if (ir > dr) { sh = img.height; sw = sh * dr; sy = 0; sx = (img.width - sw) / 2; }
+                else { sw = img.width; sh = sw / dr; sx = 0; sy = (img.height - sh) / 2; }
+                ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+            }
+            function strokeGridRegion(x0, y0, w, h, cols, rows) {
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+                const cw = w / cols, ch = h / rows;
+                for (let c = 1; c < cols; c++) { ctx.beginPath(); ctx.moveTo(x0 + c * cw, y0); ctx.lineTo(x0 + c * cw, y0 + h); ctx.stroke(); }
+                for (let r = 1; r < rows; r++) { ctx.beginPath(); ctx.moveTo(x0, y0 + r * ch); ctx.lineTo(x0 + w, y0 + r * ch); ctx.stroke(); }
+                ctx.strokeRect(x0 + 2, y0 + 2, w - 4, h - 4);
+            }
+
+            if (photoPkg === '2x2') {
+                const cols = 2, rows = 3, cw = W / cols, ch = H / rows;
+                for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) drawCover(c * cw, r * ch, cw, ch);
+                strokeGridRegion(0, 0, W, H, cols, rows);
+            } else if (photoPkg === '1x1') {
+                const cols = 4, rows = 6, cw = W / cols, ch = H / rows;
+                for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) drawCover(c * cw, r * ch, cw, ch);
+                strokeGridRegion(0, 0, W, H, cols, rows);
+            } else if (photoPkg === 'mix') {
+                const topH = H * (2 / 3);
+                const tcols = 2, trows = 2, tcw = W / tcols, tch = topH / trows;
+                for (let r = 0; r < trows; r++) for (let c = 0; c < tcols; c++) drawCover(c * tcw, r * tch, tcw, tch);
+                strokeGridRegion(0, 0, W, topH, tcols, trows);
+                const botY = topH, botH = H - topH;
+                const bcols = 4, brows = 2, bcw = W / bcols, bch = botH / brows;
+                for (let r = 0; r < brows; r++) for (let c = 0; c < bcols; c++) drawCover(c * bcw, botY + r * bch, bcw, bch);
+                strokeGridRegion(0, botY, W, botH, bcols, brows);
+            }
+            if (onDone) onDone();
+        };
+        img.src = photoShotDataUrl;
+    }
+
+    function retakePhotoBooth() {
+        photoShotDataUrl = null;
+        showPhotoStep('photo-step-capture');
+        document.getElementById('display-msg').innerText = "PHOTO BOOTH: TUMINGIN SA CAMERA...";
+        startPhotoStream();
+    }
+
+    function finishPhotoBooth() {
+        stopPhotoStream();
+        showPhotoStep('photo-step-pick');
+        openScreen('scr-menu', 'READY TO SERVE... SELECT SYSTEM MODE');
+        logAction("Tapos na ang Photo Booth session.");
+    }
+
+    function printPhotoBooth() {
+        const dataUrl = document.getElementById('photo-canvas').toDataURL('image/png');
+        let printArea = document.getElementById('photo-print-area');
+        if (!printArea) {
+            printArea = document.createElement('div');
+            printArea.id = 'photo-print-area';
+            printArea.style.display = 'none';
+            document.body.appendChild(printArea);
+        }
+        printArea.innerHTML = '<img id="photo-print-img" src="' + dataUrl + '">';
+        let style = document.getElementById('photo-print-style');
+        if (!style) {
+            style = document.createElement('style');
+            style.id = 'photo-print-style';
+            document.head.appendChild(style);
+        }
+        style.textContent = '@media print{' +
+            '@page{ size: 4in 6in; margin:0; }' +
+            'body *{ visibility:hidden; }' +
+            '#photo-print-area, #photo-print-area *{ visibility:visible; }' +
+            '#photo-print-area{ position:fixed; top:0; left:0; width:4in; height:6in; display:block !important; }' +
+            '#photo-print-img{ width:4in; height:6in; display:block; }' +
+        '}';
+        logAction("Ipinapadala sa print dialog para sa Bluetooth printer.");
+        setTimeout(() => { window.print(); }, 80);
+    }
+
+    function sharePhotoBooth() {
+        const canvas = document.getElementById('photo-canvas');
+        canvas.toBlob(async (blob) => {
+            if (!blob) return;
+            const file = new File([blob], 'photobooth-' + photoPkg + '.png', { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({ files: [file], title: 'Photo Booth 4R', text: '4R photo booth print' });
+                    logAction("Ibinahagi ang litrato sa ibang device.");
+                } catch (err) { }
+            } else {
+                showToast("⚠ Hindi supported ng browser na ito ang direktang pag-share.");
+            }
+        }, 'image/png');
+    }
+
+    // ============ STORAGE & TRANSACTION RECORDS ============
+    const hasArtifactStorage = (typeof window !== 'undefined' && !!window.storage);
+    let memoryTxLog = [];
+
+    async function txStorageSet(key, value) {
+        if (hasArtifactStorage) return window.storage.set(key, value, true);
+        memoryTxLog.push({ key, value });
+        return { key, value, shared: true };
+    }
+    async function txStorageList() {
+        if (hasArtifactStorage) return window.storage.list('tx:', true);
+        return { keys: memoryTxLog.map(e => e.key), shared: true };
+    }
+    async function txStorageGet(key) {
+        if (hasArtifactStorage) return window.storage.get(key, true);
+        const found = memoryTxLog.find(e => e.key === key);
+        return found ? { key, value: found.value, shared: true } : null;
+    }
+    async function txStorageDelete(key) {
+        if (hasArtifactStorage) return window.storage.delete(key, true);
+        memoryTxLog = memoryTxLog.filter(e => e.key !== key);
+        return { key, deleted: true, shared: true };
+    }
+
+    // ============ CIGNAL PROMO LIST (DEPENDE SA URI) ============
+    const CIGNAL_PROMOS = {
+        "Cignal Satellite (Direct)": [
+            "Load 100 - Sari-Sari HD",
+            "Load 175 - Cinema One Now",
+            "Load 200 - Family Favorites",
+            "Load 300 - Fox Movies / BBC Earth",
+            "Load 500 - Premium Movies & Sports",
+            "Load 600 - One Sports / NBA Premium",
+            "Load 1000 - Ultimate Everything"
+        ],
+        "G Sat (GSat)": [
+            "GSULIT 69 - Basic (35 Channels)",
+            "Plan 99 - Value (16 Channels)",
+            "Plan 200 - Family Package",
+            "Plan 300 - Executive Package",
+            "Plan 500 - Platinum Package",
+            "Plan 999 - GPinoy (Full Channels)"
+        ],
+        "Cignal Play (Digital Box)": [
+            "Load 100 - Sari-Sari HD",
+            "Load 175 - Cinema One Now",
+            "Load 200 - Family Favorites",
+            "Load 300 - Fox Movies / BBC Earth",
+            "Load 500 - Premium Movies & Sports",
+            "Load 1000 - Ultimate Everything"
+        ]
+    };
+
+    function populateCignalPromos() {
+        const typeEl = document.getElementById('cignal-type-select');
+        const promoEl = document.getElementById('cignal-promo-select');
+        if (!typeEl || !promoEl) return;
+        const promos = CIGNAL_PROMOS[typeEl.value] || [];
+        promoEl.innerHTML = promos.map(p => `<option>${p}</option>`).join('');
+    }
+
+    // ============ ANNOUNCEMENT SLIDESHOW (ADMIN-MANAGED PICTURES) ============
+    let memoryAdLog = [];
+    let announcementImages = []; // {key, dataUrl}
+    let announceIndex = 0;
+    let announceTimer = null;
+
+    async function adStorageSet(key, value) {
+        if (hasArtifactStorage) return window.storage.set(key, value, true);
+        memoryAdLog = memoryAdLog.filter(e => e.key !== key);
+        memoryAdLog.push({ key, value });
+        return { key, value, shared: true };
+    }
+    async function adStorageList() {
+        if (hasArtifactStorage) return window.storage.list('ad:', true);
+        return { keys: memoryAdLog.map(e => e.key), shared: true };
+    }
+    async function adStorageGet(key) {
+        if (hasArtifactStorage) return window.storage.get(key, true);
+        const found = memoryAdLog.find(e => e.key === key);
+        return found ? { key, value: found.value, shared: true } : null;
+    }
+    async function adStorageDelete(key) {
+        if (hasArtifactStorage) return window.storage.delete(key, true);
+        memoryAdLog = memoryAdLog.filter(e => e.key !== key);
+        return { key, deleted: true, shared: true };
+    }
+
+    async function loadAnnouncementImages() {
+        try {
+            const listResult = await adStorageList();
+            const keys = (listResult && listResult.keys) ? listResult.keys : [];
+            const entries = await Promise.all(keys.map(async (k) => {
+                try {
+                    const r = await adStorageGet(k);
+                    return r ? { key: k, dataUrl: r.value } : null;
+                } catch (e) { return null; }
+            }));
+            announcementImages = entries.filter(Boolean).sort((a, b) => a.key.localeCompare(b.key));
+        } catch (err) {
+            announcementImages = [];
+        }
+        announceIndex = 0;
+        renderAnnounceBox();
+        renderAnnounceAdminList();
+    }
+
+    function handleAnnouncementFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+        let remaining = files.length;
+        files.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = async () => {
+                try {
+                    const key = "ad:" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+                    await adStorageSet(key, reader.result);
+                } catch (err) {
+                    showToast("⚠ Hindi na-save ang larawan.");
+                }
+                remaining--;
+                if (remaining === 0) {
+                    loadAnnouncementImages();
+                    showToast("✅ Nadagdag ang larawan sa slideshow.");
+                }
+            };
+            reader.readAsDataURL(file);
+        });
+        document.getElementById('announce-file-input').value = "";
+    }
+
+    async function deleteAnnouncementImage(key) {
+        try {
+            await adStorageDelete(key);
+            await loadAnnouncementImages();
+        } catch (err) {
+            showToast("⚠ Hindi na-alis ang larawan.");
+        }
+    }
+
+    function renderAnnounceAdminList() {
+        const listEl = document.getElementById('announce-admin-list');
+        if (!listEl) return;
+        if (announcementImages.length === 0) {
+            listEl.innerHTML = '<div class="admin-empty" style="padding:6px 0;">Wala pang larawan. Pindutin ang "Magdagdag ng Larawan".</div>';
+            return;
+        }
+        listEl.innerHTML = announcementImages.map(img => `
+            <div class="announce-thumb">
+                <img src="${img.dataUrl}" alt="ad">
+                <button type="button" class="announce-del" onclick="deleteAnnouncementImage('${img.key}')" title="Alisin">✕</button>
+            </div>
+        `).join('');
+    }
+
+    function renderAnnounceBox() {
+        const box = document.getElementById('announce-box');
+        const emptyEl = document.getElementById('announce-empty');
+        const dotsEl = document.getElementById('announce-dots');
+        if (!box) return;
+
+        clearInterval(announceTimer);
+        box.querySelectorAll('img.announce-slide').forEach(el => el.remove());
+
+        if (announcementImages.length === 0) {
+            if (emptyEl) emptyEl.style.display = 'block';
+            if (dotsEl) dotsEl.innerHTML = '';
+            return;
+        }
+        if (emptyEl) emptyEl.style.display = 'none';
+
+        announcementImages.forEach((img, i) => {
+            const el = document.createElement('img');
+            el.src = img.dataUrl;
+            el.className = 'announce-slide' + (i === 0 ? ' show' : '');
+            box.insertBefore(el, dotsEl);
+        });
+
+        if (dotsEl) {
+            dotsEl.innerHTML = announcementImages.map((_, i) => `<span class="${i === 0 ? 'active' : ''}"></span>`).join('');
+        }
+
+        if (announcementImages.length > 1) {
+            announceTimer = setInterval(() => {
+                const slides = box.querySelectorAll('img.announce-slide');
+                const dots = dotsEl ? dotsEl.querySelectorAll('span') : [];
+                slides[announceIndex].classList.remove('show');
+                if (dots[announceIndex]) dots[announceIndex].classList.remove('active');
+                announceIndex = (announceIndex + 1) % slides.length;
+                slides[announceIndex].classList.add('show');
+                if (dots[announceIndex]) dots[announceIndex].classList.add('active');
+            }, 4000);
+        }
+    }
+
+    async function recordTransaction(type, detail, amount) {
+        try {
+            const entry = {
+                type: type,
+                detail: detail,
+                amount: Number(amount) || 0,
+                time: new Date().toISOString()
+            };
+            const key = "tx:" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+            await txStorageSet(key, JSON.stringify(entry));
+        } catch (err) {
+            console.log("Hindi na-save ang transaction record:", err);
+        }
+    }
+
+    // ============ ADMIN STATE CONTROLS ============
+    function openAdminPin() {
+        pinBuffer = "";
+        renderPinDots();
+        document.getElementById('admin-pin-overlay').classList.add('show');
+    }
+    function closeAdminPin() {
+        pinBuffer = "";
+        renderPinDots();
+        document.getElementById('admin-pin-overlay').classList.remove('show');
+    }
+    function renderPinDots() {
+        const dots = document.querySelectorAll('#pin-dots .pin-dot');
+        dots.forEach((d, i) => d.classList.toggle('filled', i < pinBuffer.length));
+    }
+    function pinPress(digit) {
+        if (pinBuffer.length >= 4) return;
+        pinBuffer += digit;
+        renderPinDots();
+        if (pinBuffer.length === 4) {
+            if (pinBuffer === ADMIN_PIN) {
+                setTimeout(() => {
+                    closeAdminPin();
+                    openAdminDashboard();
+                }, 150);
+            } else {
+                showToast("⚠ Maling PIN. Subukan ulit.");
+                setTimeout(() => { pinBuffer = ""; renderPinDots(); }, 300);
+            }
+        }
+    }
+    function pinBackspace() {
+        pinBuffer = pinBuffer.slice(0, -1);
+        renderPinDots();
+    }
+    function pinClear() {
+        pinBuffer = "";
+        renderPinDots();
+    }
+
+    const ADMIN_TYPE_META = {
+        "E-Load":      { icon: "📱", color: "var(--load)" },
+        "Cash-In":     { icon: "💸", color: "var(--cashin)" },
+        "Pay Bills":   { icon: "🧾", color: "var(--paybill)" },
+        "Cignal TV":   { icon: "📡", color: "var(--cignal)" },
+        "Photo Booth": { icon: "📸", color: "var(--photo)" }
+    };
+
+    function openAdminDashboard() {
+        document.getElementById('admin-dashboard-overlay').classList.add('show');
+        loadAdminTransactions();
+        renderAnnounceAdminList();
+    }
+    function closeAdminDashboard() {
+        document.getElementById('admin-dashboard-overlay').classList.remove('show');
+    }
+
+    async function loadAdminTransactions() {
+        const listEl = document.getElementById('admin-tx-list');
+        const statsEl = document.getElementById('admin-stats');
+        listEl.innerHTML = '<div class="admin-empty">Naglo-load ang mga transaksyon...</div>';
+
+        try {
+            const listResult = await txStorageList();
+            const keys = (listResult && listResult.keys) ? listResult.keys : [];
+
+            if (keys.length === 0) {
+                statsEl.innerHTML = '';
+                listEl.innerHTML = '<div class="admin-empty">Wala pang naitatalang transaksyon.</div>';
+                return;
+            }
+
+            const entries = await Promise.all(keys.map(async (k) => {
+                try {
+                    const r = await txStorageGet(k);
+                    return r ? { key: k, ...JSON.parse(r.value) } : null;
+                } catch (e) { return null; }
+            }));
+
+            const validEntries = entries.filter(Boolean).sort((a, b) => new Date(b.time) - new Date(a.time));
+            renderAdminStats(validEntries, statsEl);
+            renderAdminList(validEntries, listEl);
+        } catch (err) {
+            listEl.innerHTML = '<div class="admin-empty">⚠ Hindi ma-access ang storage. Subukan ulit.</div>';
+            statsEl.innerHTML = '';
+        }
+    }
+
+    function renderAdminStats(entries, statsEl) {
+        const total = entries.length;
+        const revenue = entries.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+        const loadCount = entries.filter(e => e.type === 'E-Load').length;
+        const photoCount = entries.filter(e => e.type === 'Photo Booth').length;
+
+        statsEl.innerHTML = `
+            <div class="admin-stat-card"><div class="num">${total}</div><div class="lbl">Kabuuang Transaksyon</div></div>
+            <div class="admin-stat-card"><div class="num">₱${revenue.toFixed(2)}</div><div class="lbl">Kabuuang Kita</div></div>
+            <div class="admin-stat-card"><div class="num">${loadCount}</div><div class="lbl">E-Load Requests</div></div>
+            <div class="admin-stat-card"><div class="num">${photoCount}</div><div class="lbl">Photo Booth</div></div>
+        `;
+    }
+
+    function renderAdminList(entries, listEl) {
+        if (entries.length === 0) {
+            listEl.innerHTML = '<div class="admin-empty">Wala pang naitatalang transaksyon.</div>';
+            return;
+        }
+        listEl.innerHTML = entries.map(e => {
+            const meta = ADMIN_TYPE_META[e.type] || { icon: "💠", color: "var(--steel)" };
+            const dt = new Date(e.time);
+            const dateStr = isNaN(dt) ? "" : dt.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            const detailSafe = (e.detail || "").toString().replace(/</g, "&lt;");
+            return `
+                <div class="admin-tx-row">
+                    <div class="admin-tx-icon" style="background:${meta.color}22; color:${meta.color};">${meta.icon}</div>
+                    <div class="admin-tx-info">
+                        <div class="admin-tx-type">${e.type}</div>
+                        <div class="admin-tx-detail">${detailSafe}</div>
+                        <div class="admin-tx-time">${dateStr}</div>
+                    </div>
+                    <div class="admin-tx-amount">₱${(Number(e.amount) || 0).toFixed(2)}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function clearAllTransactions() {
+        const btn = document.getElementById('admin-clear-btn');
+        if (!clearArmed) {
+            clearArmed = true;
+            btn.textContent = "⚠ SIGURADO? TAPIKIN ULIT PARA KUMPIRMAHIN";
+            setTimeout(() => {
+                clearArmed = false;
+                btn.textContent = "🗑 I-clear Lahat ng Records";
+            }, 3500);
+            return;
+        }
+
+        clearArmed = false;
+        btn.textContent = "🗑 I-clear Lahat ng Records";
+        try {
+            const listResult = await txStorageList();
+            const keys = (listResult && listResult.keys) ? listResult.keys : [];
+            await Promise.all(keys.map(k => txStorageDelete(k)));
+            showToast("✅ Na-clear na ang lahat ng records.");
+            loadAdminTransactions();
+        } catch (err) {
+            showToast("⚠ Hindi na-clear ang records. Subukan ulit.");
+        }
+    }
+
+    updateCignalStatus();
+    populateCignalPromos();
+    populateLoadPromos();
+    loadAnnouncementImages();
+</script>
+
+<script>
+    // PWA: irehistro ang service worker para gumana offline ang app shell
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+    }
+</script>
+
+</body>
+</html>
